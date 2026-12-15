@@ -1,163 +1,100 @@
-# dsh-plugin-bench · 5 次计时都一样，为什么还要拒绝？
+# DSH Bench
 
-给仿真回放脚本做性能回归，改动前后各跑 5 次。如果脚本每次都在 100 ms 被强制终止，变异系数仍然是 0%。只看抖动会把超时时间记成一次很稳定的性能结果。
-
-[查看判定逻辑](lib/index.js) · [查看三组输入和判定](docs/verdicts.json) · [重建对照图](test/demo-report.mjs) · [运行回归测试](test/smoke.mjs)
-
-![三组合成数据的中位数都是 100 毫秒。完整稳定的一组通过，抖动过大和发生超时的两组被拒绝。](docs/verdicts.svg)
-
-**我的改动**　预热或计时阶段只要出现一次超时，报告就保留诊断信息、标记本轮不可引用，并隐藏速度变化百分比。下次比较时，跳过超时和噪声超标的记录，回到同一标签下最近一次通过的基线。
+DSH Bench measures the wall time of a shell command across repeated runs. It records the environment, checks timing variation and compares the median with the latest accepted run under the same label.
 
 ```bash
-node test/demo-report.mjs   # 固定的合成输入，重建 SVG 和 JSON
-node test/smoke.mjs         # 包括真实子进程超时测试
-node demo.mjs --repeats 5   # 本地运行，写入 bench-results/
+node demo.mjs --repeats 5
 ```
 
-图中三组数字只用于验证判定逻辑。实际命令的计时包含进程启动开销。比较前应保持命令、工作负载和运行环境一致，使用不同标签区分配置。原始报告含设备信息和可选的环境探测结果，分享前请检查内容。
+Run from the repository root with Node.js. The standalone demo writes Markdown and JSON reports under `bench-results/` without starting DeepSeek Harness.
 
-## Command benchmarks for dsh
+## Benchmark acceptance
 
-Runs a command repeatedly and records wall time, spread, coefficient of variation and a local environment fingerprint. Only completed samples within the configured noise limits produce a comparison.
+These three synthetic samples have the same **100 ms median**. Only the first qualifies as a baseline. The second varies too much, and every run in the third hit the timeout.
 
-## Install
+![Three samples with identical medians. The complete and stable sample passes, while the noisy and timed-out samples are rejected.](docs/verdicts.svg)
+
+[Sample data](docs/verdicts.json) · [Decision logic](lib/index.js) · [Rebuild the figure](test/demo-report.mjs) · [Tests](test/smoke.mjs)
+
+| Check | Default limit | Purpose |
+| --- | ---: | --- |
+| Timeouts | 0 | Require all warmups and timed runs to complete |
+| Spread | 20% | Compare the median with the best time, relative to the best time |
+| Coefficient of variation | 10% | Measure the population standard deviation relative to the mean |
+
+A nonzero exit stops the benchmark. A timeout stays in the diagnostic report but disqualifies the entire sample. Rejected samples never become baselines, and their reports omit the percentage change.
+
+## Compare revisions
+
+Use the same command, label, inputs and machine for both revisions. Run the benchmark once before the change and again afterward.
 
 ```bash
-# 1) add the package (forwards to pnpm inside the profile directory)
+node demo.mjs --command "node --version" --label node-startup --repeats 5
+```
+
+Replace the example command with the workload under test. Each accepted run uses the latest accepted report with the same label. A median time at least 5% lower is marked faster. An increase of at least 5% is flagged as a possible regression. This threshold is a heuristic and does not establish statistical significance.
+
+The timer includes shell and process startup. The runner counts stdout bytes but does not verify the contents. Check numerical or functional correctness separately before interpreting a speedup.
+
+## Reports
+
+The Markdown report lists best, median, mean, p95, worst, standard deviation and variation. The JSON file also contains individual samples and an environment record with OS, CPU, core count, memory, Node.js version and Git revision when available.
+
+<details>
+<summary>Example from a second run</summary>
+
+| Metric | Value |
+| --- | ---: |
+| Runs | 5 |
+| Best | 75.23 ms |
+| Median | 77.16 ms |
+| Mean | 76.71 ms |
+| P95 | 77.59 ms |
+| Worst | 77.59 ms |
+| Standard deviation | 0.9 ms |
+| Spread | 2.57% |
+| Coefficient of variation | 1.17% |
+| Previous median | 75.91 ms |
+| Change | +1.65% |
+
+Both variation checks passed. The median change stayed inside the 5% band.
+
+</details>
+
+Reports include the command and any optional environment probe output. Inspect those fields before sharing.
+
+## DeepSeek Harness
+
+The [package manifest](package.json) targets `@deepseek-ai/dsh-tools` version `0.2.0-rc.2`. Use the standalone demo for a quick check on other SDK versions. The unscoped npm name `dsh-plugin-bench` belongs to [a separate project](https://github.com/metal-huang/dsh-devtools).
+
+For a profile using the declared SDK, the source package can be added from GitHub.
+
+```bash
 dsh plugin --profile web add github:cccjj55/dsh-plugin-bench
-
-# 2) enable the bundle: add the name to dsh.profile.bundles
-#    in $DSH_HOME/profiles/web/package.json
 ```
 
-```json
-{
-  "dsh": {
-    "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-plugin-bench"]
-    }
-  }
-}
-```
+### Tool arguments
 
-## What it looks like
-
-Real output, second run in the same directory (so the delta row appears):
-
-```
-### demo
-
-node -e "setTimeout(()=>{},30)"
-
-| metric | value |
+| Parameter | Description |
 | --- | --- |
-| runs | 5 |
-| best | 75.23 ms |
-| median | 77.16 ms |
-| mean | 76.71 ms |
-| p95 | 77.56 ms |
-| worst | 77.59 ms |
-| stdev | 0.9 ms |
-| spread (median vs best) | 2.57% |
-| cv (stdev vs mean) | 1.17% |
-| vs previous run | +1.65% (75.91 ms → 77.16 ms) |
+| `command` | Required. Non-interactive shell command. Quote paths containing spaces. |
+| `description` | Required. Short description displayed in the UI. |
+| `label` | Report title and history key. Defaults to a slug of the command. |
+| `repeats` | Timed runs, default 3 for the tool |
+| `warmup` | Untimed runs, default 1 |
+| `workdir` | Working directory for commands and reports |
+| `timeoutMs` | Time limit per process, default 300,000 ms |
+| `envCommand` | Optional environment probe whose output is included in reports |
+| `outDir` | Report directory relative to `workdir`, default `bench-results` |
 
-> spread 2.57% and cv 1.17% are both within limits — quotable.
+Use `spreadLimitPct` and `cvLimitPct` in the plugin configuration to adjust the variation limits. The runner does not pin CPU cores or measure individual phases of a program.
 
-> Within ±5% of the previous run: no detectable change.
-```
-
-Busy machine, same command — the verdict flips:
-
-> **Not a measurement.** spread 340% > 20%: one run was much faster than the rest.
-> Re-run on an idle machine before quoting these numbers.
-
-Artifacts:
-
-```
-bench-results/demo-2026-11-18T03-41-12Z.md
-bench-results/demo-2026-11-18T03-41-12Z.json   # raw samples + fingerprint + schema: 1
-```
-
-## Two noise gates
-
-| gate | formula | catches |
-| --- | --- | --- |
-| `spread` | `(median − best) / best` | one lucky run inflating the headline |
-| `cv` | `stdev / mean` | everything jittery, no single outlier |
-
-A sample must complete all warmups and timed runs with both metrics at or below their limits (defaults 20% / 10%).
-One gate alone lies in a predictable way: a run with a single 10× outlier and a run where every
-sample wobbles by 10% are different problems, and they need different fixes.
-
-## Regression detection
-
-Each accepted run compares its median against the most recent accepted artifact with the same label. The 5% band is a heuristic and does not establish statistical significance.
-
-- `≤ −5%` → "faster than the previous run (check the noise floor)"
-- `±5%` → "no detectable change" ← the sentence that stops people from claiming noise as a win
-- `≥ +5%` → "regression candidate, or the machine was busier"
-
-This is the feature that turns a one-off measurement into a workflow: run it before and after a change.
-
-## Parameters
-
-| parameter | type | required | meaning |
-| --- | --- | --- | --- |
-| `command` | string | yes | shell command to time (non-interactive; stdout is counted, not stored) |
-| `description` | string | yes | 5–10 word description shown in the UI |
-| `label` | string | no | artifact/table name; defaults to a slug of the command |
-| `repeats` | number | no | timed runs (default 3) |
-| `warmup` | number | no | untimed warmup runs (default 1) |
-| `workdir` | string | no | working directory for the command and artifacts |
-| `timeoutMs` | number | no | per-run kill timeout (default 300000); a timed-out run is **recorded**, not fatal |
-| `envCommand` | string | no | extra probe stored in the fingerprint, e.g. `nvidia-smi --query-gpu=name,memory.total --format=csv,noheader` |
-| `outDir` | string | no | artifacts directory, relative to workdir (default `bench-results`) |
-
-Profile defaults:
-
-```yaml
-# cordis.patch.yml
-plugins:
-  bench:
-    repeats: 5
-    warmup: 2
-    spreadLimitPct: 15
-    cvLimitPct: 8
-```
-
-## Design decisions
-
-- **Warmup is untimed.** Including the first run is how a benchmark becomes a random number generator.
-- **Timeouts invalidate comparisons.** The summary records `timedOut` and `warmupTimedOut`. Timed samples still include interrupted durations for diagnosis.
-  A non-zero exit aborts the measurement — a failing command is not a slow command.
-- **stdout is counted, not stored.** Output volume itself changes timing; storing it would blow up the result.
-- **Works with or without dsh.** Inside dsh it registers through `defineTool` (schema validation);
-  standalone it registers a plain definition, so the statistics remain testable with `node demo.mjs`.
-
-## Limits
-
-- Single-process wall clock. No per-phase attribution (use a profiler), no CPU pinning.
-- Windows runs through `cmd /c`; **quote paths with spaces yourself** (`node "C:\my dir\x.js"`).
-- A failing command aborts the run: this tool measures speed, not flakiness.
-
-## Try it without dsh
+## Tests
 
 ```bash
-node demo.mjs                                        # writes bench-results/
-node demo.mjs --command "python bench/accuracy.py" --repeats 5
-node test/smoke.mjs --dry                            # statistics + rendering contract
+node test/smoke.mjs          # Includes a child-process timeout
+node test/smoke.mjs --dry    # Statistics and report checks
+node test/demo-report.mjs    # Rebuilds the synthetic examples
 ```
 
-## Roadmap
-
-- [x] noise verdict (spread + cv) and "not a measurement" banner
-- [x] diff against the previous run with the same label (regression detection)
-- [x] timeout recorded instead of fatal
-- [ ] `::bench:phase` markers for coarse phase attribution
-- [ ] `bench compare a.json b.json` CLI for CI use
-- [ ] GitHub Actions example that posts the table on a PR
-
-## License
-
-MIT
+[MIT license](LICENSE)
