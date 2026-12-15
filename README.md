@@ -1,20 +1,24 @@
-# dsh-plugin-bench
+# dsh-plugin-bench · 5 次计时都一样，为什么还要拒绝？
 
-**Benchmark with a fingerprint, not vibes.**
+给仿真回放脚本做性能回归，改动前后各跑 5 次。如果脚本每次都在 100 ms 被强制终止，变异系数仍然是 0%。只看抖动会把超时时间记成一次很稳定的性能结果。
 
-One tool call runs your command a few times, drops the warmup, and gives you
-`best / median / p95 / worst` **plus two noise measures**, a **diff against the previous run**,
-and the machine it ran on. If the sample is too noisy it says so and refuses to call it a measurement.
+[查看判定逻辑](lib/index.js) · [查看三组输入和判定](docs/verdicts.json) · [重建对照图](test/demo-report.mjs) · [运行回归测试](test/smoke.mjs)
 
-## Why
+![三组合成数据的中位数都是 100 毫秒。完整稳定的一组通过，抖动过大和发生超时的两组被拒绝。](docs/verdicts.svg)
 
-Agents — and people — quote timings from a single run, on a machine whose state nobody recorded.
-Four consequences, all avoidable:
+**我的改动**　预热或计时阶段只要出现一次超时，报告就保留诊断信息、标记本轮不可引用，并隐藏速度变化百分比。下次比较时，跳过超时和噪声超标的记录，回到同一标签下最近一次通过的基线。
 
-1. **Cold starts get published as steady state.** The first run pays for page faults, JIT, caches. Untimed warmup removes it.
-2. **A lucky run becomes "the" number.** Reporting only the best hides instability; reporting only the mean hides a fast path.
-3. **"Slightly faster" is claimed without a noise floor.** Without a previous run to compare against, a 5% change is indistinguishable from jitter.
-4. **Nobody can reproduce it.** The environment is captured into the artifact, so a README number points at the file that produced it.
+```bash
+node test/demo-report.mjs   # 固定的合成输入，重建 SVG 和 JSON
+node test/smoke.mjs         # 包括真实子进程超时测试
+node demo.mjs --repeats 5   # 本地运行，写入 bench-results/
+```
+
+图中三组数字只用于验证判定逻辑。实际命令的计时包含进程启动开销。比较前应保持命令、工作负载和运行环境一致，使用不同标签区分配置。原始报告含设备信息和可选的环境探测结果，分享前请检查内容。
+
+## Command benchmarks for dsh
+
+Runs a command repeatedly and records wall time, spread, coefficient of variation and a local environment fingerprint. Only completed samples within the configured noise limits produce a comparison.
 
 ## Install
 
@@ -82,13 +86,13 @@ bench-results/demo-2026-11-18T03-41-12Z.json   # raw samples + fingerprint + sch
 | `spread` | `(median − best) / best` | one lucky run inflating the headline |
 | `cv` | `stdev / mean` | everything jittery, no single outlier |
 
-A sample is quotable only if **both** are under their thresholds (defaults 20% / 10%).
+A sample must complete all warmups and timed runs with both metrics at or below their limits (defaults 20% / 10%).
 One gate alone lies in a predictable way: a run with a single 10× outlier and a run where every
 sample wobbles by 10% are different problems, and they need different fixes.
 
 ## Regression detection
 
-Each run compares its median against the most recent artifact with the **same label**:
+Each accepted run compares its median against the most recent accepted artifact with the same label. The 5% band is a heuristic and does not establish statistical significance.
 
 - `≤ −5%` → "faster than the previous run (check the noise floor)"
 - `±5%` → "no detectable change" ← the sentence that stops people from claiming noise as a win
@@ -125,7 +129,7 @@ plugins:
 ## Design decisions
 
 - **Warmup is untimed.** Including the first run is how a benchmark becomes a random number generator.
-- **A timeout is data; a crash is not.** A killed run is recorded with `timedOut` and keeps `n` honest.
+- **Timeouts invalidate comparisons.** The summary records `timedOut` and `warmupTimedOut`. Timed samples still include interrupted durations for diagnosis.
   A non-zero exit aborts the measurement — a failing command is not a slow command.
 - **stdout is counted, not stored.** Output volume itself changes timing; storing it would blow up the result.
 - **Works with or without dsh.** Inside dsh it registers through `defineTool` (schema validation);

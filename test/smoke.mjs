@@ -63,6 +63,10 @@ check('stdev of one sample', stdev([42]), 0)
 
 // --- noise verdict ----------------------------------------------------------
 check('quiet sample quotable', verdict(quiet).quotable, true)
+const cutoff = summarize([100, 100, 100], { timedOut: 3 })
+check('zero jitter cannot rescue timeouts', verdict(cutoff).quotable, false)
+check('partial timeout rejected', verdict({ ...quiet, timedOut: 1 }).quotable, false)
+check('warmup timeout rejected', verdict({ ...quiet, warmupTimedOut: 1 }).quotable, false)
 check('spread gate fires', verdict(jittery).spreadBad, true)
 check('spread gate reason', verdict(jittery).reason.includes('one run was much faster'), true)
 
@@ -84,6 +88,11 @@ await writeFile(
 )
 const baseline = await loadBaseline(join(dir, 'bench-results'), 'demo')
 check('baseline found', baseline?.medianMs, 80)
+await writeFile(join(dir, 'bench-results', 'demo-2026-11-19T10-00-00Z.json'),
+  JSON.stringify({ summary: cutoff }))
+await writeFile(join(dir, 'bench-results', 'demo-2026-11-20T10-00-00Z.json'),
+  JSON.stringify({ summary: quiet, verdict: { quotable: false } }))
+check('skip timeout and rejected baseline', (await loadBaseline(join(dir, 'bench-results'), 'demo'))?.medianMs, 80)
 check('baseline ignores other labels', await loadBaseline(join(dir, 'bench-results'), 'other'), null)
 check('baseline missing dir', await loadBaseline(join(dir, 'nope'), 'demo'), null)
 
@@ -113,6 +122,8 @@ const withBaseline = renderMarkdown({
 })
 check('delta row rendered', withBaseline.includes('| vs previous run | +37.5%'), true)
 check('regression sentence', withBaseline.includes('slower than the previous run'), true)
+const timed = renderMarkdown({ label: 'cutoff', command: 'demo', summary: cutoff, env: {}, baseline })
+check('timeouts suppress delta', !timed.includes('vs previous run') && timed.includes('Not a measurement'), true)
 
 const noisy = renderMarkdown({
   label: 'noisy', command: 'sleep 0.01', summary: jittery, env: {}, spreadLimitPct: 20, cvLimitPct: 10,

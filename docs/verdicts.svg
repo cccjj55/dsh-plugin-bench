@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="385" viewBox="0 0 1060 385">
+<rect width="1060" height="385" fill="#0E1A2A" rx="12"/>
+<g font-family="Arial, sans-serif" fill="#E8F2FB">
+<text x="36" y="48" font-size="28" font-weight="bold">Same median, different decisions</text>
+<text x="1022" y="46" fill="#A5BBD1" font-size="16" text-anchor="end">BENCH   /   SYNTHETIC FIXTURES</text>
+<text x="36" y="102" fill="#A5BBD1" font-size="17">Run</text>
+<text x="210" y="102" fill="#A5BBD1" font-size="17">Five wall times (ms)</text>
+<text x="595" y="102" fill="#A5BBD1" font-size="17">Median</text>
+<text x="725" y="102" fill="#A5BBD1" font-size="17">CV</text>
+<text x="840" y="102" fill="#A5BBD1" font-size="17">Decision</text>
+<path d="M36 121H1020" stroke="#31445A"/>
+<text x="36" y="164" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">Completed</text>
+<text x="210" y="164" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="monospace">98    99    100    101    102</text>
+<text x="595" y="164" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">100 ms</text>
+<text x="725" y="164" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">1.41%</text>
+<text x="840" y="164" xml:space="preserve" font-size="20" fill="#5CE2C5" font-family="Arial, sans-serif">Accept</text>
+<path d="M36 193H1020" stroke="#31445A"/>
+<text x="36" y="236" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">Noisy</text>
+<text x="210" y="236" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="monospace">70    99    100    110    160</text>
+<text x="595" y="236" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">100 ms</text>
+<text x="725" y="236" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">27.19%</text>
+<text x="840" y="236" xml:space="preserve" font-size="20" fill="#FFC37D" font-family="Arial, sans-serif">Reject  /  noise</text>
+<path d="M36 265H1020" stroke="#31445A"/>
+<text x="36" y="308" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">Timed out</text>
+<text x="210" y="308" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="monospace">100    100    100    100    100</text>
+<text x="595" y="308" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">100 ms</text>
+<text x="725" y="308" xml:space="preserve" font-size="20" fill="#E8F2FB" font-family="Arial, sans-serif">0%</text>
+<text x="840" y="308" xml:space="preserve" font-size="20" fill="#FF947E" font-family="Arial, sans-serif">Reject  /  timeout</text>
+<text x="36" y="359" fill="#A5BBD1" font-size="16">Accept only complete runs with spread ≤ 20% and CV ≤ 10%. Timeouts never become a baseline.</text></g></svg>

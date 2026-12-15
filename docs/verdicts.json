@@ -1,0 +1,89 @@
+[
+  {
+    "label": "Completed",
+    "samples": [
+      98,
+      99,
+      100,
+      101,
+      102
+    ],
+    "summary": {
+      "n": 5,
+      "bestMs": 98,
+      "medianMs": 100,
+      "meanMs": 100,
+      "p95Ms": 101.8,
+      "worstMs": 102,
+      "spreadPct": 2.04,
+      "cvPct": 1.41,
+      "stdevMs": 1.41,
+      "timedOut": 0,
+      "stdoutBytes": 0
+    },
+    "verdict": {
+      "quotable": true,
+      "spreadBad": false,
+      "cvBad": false,
+      "reason": "spread 2.04% and cv 1.41% are both within limits"
+    }
+  },
+  {
+    "label": "Noisy",
+    "samples": [
+      70,
+      99,
+      100,
+      110,
+      160
+    ],
+    "summary": {
+      "n": 5,
+      "bestMs": 70,
+      "medianMs": 100,
+      "meanMs": 107.8,
+      "p95Ms": 150,
+      "worstMs": 160,
+      "spreadPct": 42.86,
+      "cvPct": 27.19,
+      "stdevMs": 29.31,
+      "timedOut": 0,
+      "stdoutBytes": 0
+    },
+    "verdict": {
+      "quotable": false,
+      "spreadBad": true,
+      "cvBad": true,
+      "reason": "spread 42.86% > 20%: one run was much faster than the rest"
+    }
+  },
+  {
+    "label": "Timed out",
+    "samples": [
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "summary": {
+      "n": 5,
+      "bestMs": 100,
+      "medianMs": 100,
+      "meanMs": 100,
+      "p95Ms": 100,
+      "worstMs": 100,
+      "spreadPct": 0,
+      "cvPct": 0,
+      "stdevMs": 0,
+      "timedOut": 5,
+      "stdoutBytes": 0
+    },
+    "verdict": {
+      "quotable": false,
+      "spreadBad": false,
+      "cvBad": false,
+      "reason": "timeout in 5 timed run(s) and 0 warmup(s)"
+    }
+  }
+]
